@@ -1,16 +1,21 @@
 @import "tailwindcss";
 
 @theme {
-  --color-navy: #142b4d;
-  --color-navy-dark: #0e1f38;
-  --color-brand: #2563eb;
-  --color-brand-hover: #1d4ed8;
-  --color-canvas: #f8fafc;
+  --color-navy: #142b40;
+  --color-navy-deep: #0e1f30;
+  --color-navy-soft: #eef2f5;
+  --color-teal: #176d64;
+  --color-teal-hover: #12564f;
+  --color-teal-soft: #eef7f6;
+  --color-teal-border: #b9dcd8;
+  --color-canvas: #f5f6f8;
   --color-surface: #ffffff;
-  --color-ink: #0f172a;
-  --color-ink-muted: #64748b;
-  --color-line: #e2e8f0;
-  --color-line-strong: #cbd5e1;
+  --color-surface-alt: #f9fafb;
+  --color-ink: #142b40;
+  --color-ink-muted: #657480;
+  --color-ink-subtle: #566470;
+  --color-line: #dce1e6;
+  --color-line-strong: #c2cbd4;
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
@@ -40,7 +45,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-brand);
+    outline: 2px solid var(--color-teal);
     outline-offset: 2px;
   }
 

@@ -127,41 +127,70 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+export interface HighlightOptions {
+  ignoreLegalSuffixes?: boolean
+}
+
+const GENERIC_LEGAL_SUFFIX_TOKENS = new Set(['private', 'limited', 'pvt', 'ltd', 'llp'])
+const TRAILING_LEGAL_SUFFIX_RE = /\s+(?:private\s+limited|pvt\.?\s*ltd\.?|limited|ltd\.?|llp)$/i
+
 /**
  * Splits a company name or former name into matched / unmatched segments for
  * subtle visual highlighting without altering the original casing or text.
  */
-export function getHighlightSegments(text: string, rawQuery: string): HighlightSegment[] {
+export function getHighlightSegments(
+  text: string,
+  rawQuery: string,
+  options?: HighlightOptions
+): HighlightSegment[] {
   const query = rawQuery.trim()
   if (!text || query.length < 2) {
     return [{ text, matched: false }]
   }
+
+  const ignoreSuffixes = Boolean(options?.ignoreLegalSuffixes)
 
   // Prefer highlighting the full query substring when present directly
   const lowerText = text.toLowerCase()
   const lowerQuery = query.toLowerCase()
   const directIdx = lowerText.indexOf(lowerQuery)
   if (directIdx >= 0) {
+    let matchEnd = directIdx + query.length
+    if (ignoreSuffixes) {
+      const matchedSlice = text.slice(directIdx, matchEnd)
+      const trimmedSlice = matchedSlice.replace(TRAILING_LEGAL_SUFFIX_RE, '')
+      if (trimmedSlice.trim().length >= 2) {
+        matchEnd = directIdx + trimmedSlice.length
+      }
+    }
     const segments: HighlightSegment[] = []
     if (directIdx > 0) {
       segments.push({ text: text.slice(0, directIdx), matched: false })
     }
-    segments.push({ text: text.slice(directIdx, directIdx + query.length), matched: true })
-    if (directIdx + query.length < text.length) {
-      segments.push({ text: text.slice(directIdx + query.length), matched: false })
+    segments.push({ text: text.slice(directIdx, matchEnd), matched: true })
+    if (matchEnd < text.length) {
+      segments.push({ text: text.slice(matchEnd), matched: false })
     }
     return segments
   }
 
   // Otherwise highlight matching alphanumeric query tokens (>= 2 chars)
-  const uniqueTokens = Array.from(
+  const rawTokens = Array.from(
     new Set(
       query
         .split(/\s+/)
         .map((token) => token.replace(/^[^\w]+|[^\w]+$/g, ''))
         .filter((token) => token.length >= 2)
     )
-  ).sort((a, b) => b.length - a.length)
+  )
+
+  const meaningfulTokens = ignoreSuffixes
+    ? rawTokens.filter((token) => !GENERIC_LEGAL_SUFFIX_TOKENS.has(token.toLowerCase()))
+    : rawTokens
+
+  const uniqueTokens = (meaningfulTokens.length > 0 ? meaningfulTokens : rawTokens).sort(
+    (a, b) => b.length - a.length
+  )
 
   if (uniqueTokens.length === 0) {
     return [{ text, matched: false }]

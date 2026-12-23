@@ -193,6 +193,32 @@ describe('Phase 4 UX presentation helpers', () => {
         { text: 'Alpha Infra', matched: false },
       ])
     })
+
+    it('avoids highlighting generic legal suffixes when ignoreLegalSuffixes is enabled', () => {
+      expect(
+        getHighlightSegments('Manthan Logistics Private Limited', 'Manthan Logistics Private Limited', {
+          ignoreLegalSuffixes: true,
+        })
+      ).toEqual([
+        { text: 'Manthan Logistics', matched: true },
+        { text: ' Private Limited', matched: false },
+      ])
+      expect(
+        getHighlightSegments('Alpha Infra Private Limited', 'alpha limited', {
+          ignoreLegalSuffixes: true,
+        })
+      ).toEqual([
+        { text: 'Alpha', matched: true },
+        { text: ' Infra Private Limited', matched: false },
+      ])
+      // Still highlights when query consists only of a legal suffix
+      expect(
+        getHighlightSegments('Alpha Infra Limited', 'Limited', { ignoreLegalSuffixes: true })
+      ).toEqual([
+        { text: 'Alpha Infra ', matched: false },
+        { text: 'Limited', matched: true },
+      ])
+    })
   })
 
   describe('formatting helpers', () => {

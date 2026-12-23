@@ -54,14 +54,14 @@ export function ComparisonBar({ companies, onOpen, onRemove, onClear }: Comparis
 
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 shadow-lg backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface shadow-[0_-2px_8px_rgba(20,43,64,0.08)]"
       role="region"
       aria-label="Company comparison tray"
     >
-      <div className="mx-auto flex max-w-6xl flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-col gap-2.5 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-navy">
-            <Scale className="h-4 w-4 text-brand" aria-hidden="true" />
+            <Scale className="h-4 w-4 text-teal" aria-hidden="true" />
             Compare ({companies.length}/{MAX_COMPARE_ITEMS})
           </span>
 
@@ -69,7 +69,7 @@ export function ComparisonBar({ companies, onOpen, onRemove, onClear }: Comparis
             {companies.map((company) => (
               <span
                 key={company.company_number}
-                className="inline-flex max-w-full items-center gap-1 rounded-full border border-line bg-canvas px-2.5 py-1 text-xs text-ink"
+                className="inline-flex max-w-full items-center gap-1 rounded border border-line bg-surface-alt px-2 py-1 text-xs text-ink"
               >
                 <span className="max-w-[140px] truncate font-medium sm:max-w-[180px]">
                   {company.name}
@@ -78,7 +78,7 @@ export function ComparisonBar({ companies, onOpen, onRemove, onClear }: Comparis
                   type="button"
                   onClick={() => onRemove(company.company_number)}
                   aria-label={`Remove ${company.name} (${company.company_number}) from comparison`}
-                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-line hover:text-navy"
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-muted hover:bg-line hover:text-navy"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>
@@ -91,7 +91,7 @@ export function ComparisonBar({ companies, onOpen, onRemove, onClear }: Comparis
           <button
             type="button"
             onClick={onClear}
-            className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-navy"
+            className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-navy"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             Clear
@@ -99,7 +99,7 @@ export function ComparisonBar({ companies, onOpen, onRemove, onClear }: Comparis
           <button
             type="button"
             onClick={onOpen}
-            className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover sm:flex-initial"
+            className="inline-flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded bg-teal px-4 py-1 text-xs font-medium text-white transition-colors hover:bg-teal-hover sm:flex-initial"
           >
             <Scale className="h-3.5 w-3.5" aria-hidden="true" />
             View Comparison
@@ -224,7 +224,7 @@ export function ComparisonPanel({
         const { classes, Icon } = getStatusMeta(c.status)
         return (
           <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${classes}`}
+            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium ${classes}`}
           >
             <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
             {c.status}
@@ -254,19 +254,19 @@ export function ComparisonPanel({
     >
       <div
         ref={dialogRef}
-        className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-2xl sm:rounded-2xl"
+        className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-lg border border-line bg-surface shadow-xl sm:rounded-lg"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3.5 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-brand">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-alt px-4 py-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-teal-border bg-teal-soft text-teal">
               <Scale className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <h2 id="comparison-dialog-title" className="text-sm font-bold text-navy sm:text-base">
+              <h2 id="comparison-dialog-title" className="text-sm font-semibold text-navy sm:text-base">
                 Compare Companies ({companies.length}/{MAX_COMPARE_ITEMS})
               </h2>
               <p className="text-[11px] text-ink-muted">
-                Side-by-side view from the local demonstration dataset.
+                Side-by-side record view from the local demonstration dataset.
               </p>
             </div>
           </div>
@@ -275,7 +275,7 @@ export function ComparisonPanel({
             <button
               type="button"
               onClick={onClear}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-navy"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-navy"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               Clear all
@@ -285,23 +285,23 @@ export function ComparisonPanel({
               type="button"
               onClick={onClose}
               aria-label="Close comparison dialog"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-muted transition-colors hover:border-line-strong hover:text-navy"
+              className="inline-flex h-9 w-9 items-center justify-center rounded border border-line bg-surface text-ink-muted transition-colors hover:border-line-strong hover:text-navy"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="overflow-y-auto p-4 sm:p-6">
+        <div className="overflow-y-auto p-4 sm:p-5">
           {companies.length === 1 ? (
-            <p className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-navy">
+            <p className="mb-4 rounded border border-teal-border bg-teal-soft px-3 py-2 text-xs text-navy">
               Select up to {MAX_COMPARE_ITEMS - 1} more companies from search results to compare
               them side by side.
             </p>
           ) : null}
 
           {/* Desktop side-by-side table */}
-          <div className="hidden overflow-x-auto rounded-xl border border-line md:block">
+          <div className="hidden overflow-x-auto rounded-md border border-line md:block">
             <table className="w-full border-collapse text-left">
               <thead>
                 <tr className="border-b border-line bg-canvas">
@@ -350,7 +350,7 @@ export function ComparisonPanel({
           {/* Mobile stacked comparison cards (zero horizontal overflow at 320px) */}
           <div className="grid grid-cols-1 gap-3 md:hidden">
             {companies.map((c) => (
-              <div key={c.company_number} className="rounded-xl border border-line bg-canvas/40 p-3.5">
+              <div key={c.company_number} className="rounded-md border border-line bg-surface-alt p-3.5">
                 <div className="flex items-start justify-between gap-2 border-b border-line pb-2.5">
                   <h3 className="text-sm font-semibold leading-snug text-navy">{c.name}</h3>
                   <button

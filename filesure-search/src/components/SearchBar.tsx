@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react'
-import { Search, X, SlidersHorizontal } from 'lucide-react'
+import { Search, X, SlidersHorizontal, AlertTriangle } from 'lucide-react'
 import type { SearchFilters } from '../search/useSearch'
+import { MAX_QUERY_LENGTH } from '../utils/resultPresentation'
 
 export interface SearchBarProps {
   value: string
@@ -9,6 +10,7 @@ export interface SearchBarProps {
   statuses: string[]
   disabled?: boolean
   onChange: (value: string) => void
+  onClearQuery: () => void
   onSubmit: () => void
   onFilterChange: (next: SearchFilters) => void
   onClearAll: () => void
@@ -21,12 +23,16 @@ export function SearchBar({
   statuses,
   disabled,
   onChange,
+  onClearQuery,
   onSubmit,
   onFilterChange,
   onClearAll,
 }: SearchBarProps) {
   const hasFilters = Boolean(filters.state || filters.status)
   const hasAnyInput = Boolean(value.trim() || hasFilters)
+  const trimmedLen = value.trim().length
+  const isOverLimit = trimmedLen > MAX_QUERY_LENGTH
+  const isNearLimit = trimmedLen > 90 && !isOverLimit
 
   function handleFormSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -54,15 +60,21 @@ export function SearchBar({
             placeholder="Company name, former name, or CIN..."
             disabled={disabled}
             autoComplete="off"
+            aria-invalid={isOverLimit || undefined}
+            aria-describedby={isOverLimit || isNearLimit ? 'search-length-hint' : undefined}
             aria-label="Search companies by registered name, former name, or CIN"
-            className="h-12 w-full rounded-xl border border-line bg-canvas pl-11 pr-10 text-sm text-ink placeholder:text-ink-muted transition-colors hover:border-line-strong focus:border-brand focus:bg-surface focus:outline-none sm:text-base"
+            className={`h-12 w-full rounded-xl border bg-canvas pl-11 pr-11 text-sm text-ink placeholder:text-ink-muted transition-colors focus:bg-surface focus:outline-none sm:text-base ${
+              isOverLimit
+                ? 'border-amber-400 focus:border-amber-500'
+                : 'border-line hover:border-line-strong focus:border-brand'
+            }`}
           />
           {value ? (
             <button
               type="button"
-              onClick={() => onChange('')}
+              onClick={onClearQuery}
               aria-label="Clear search query"
-              className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-line/70 hover:text-ink"
+              className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-line/70 hover:text-ink"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -78,6 +90,21 @@ export function SearchBar({
           <span>Search</span>
         </button>
       </div>
+
+      {isOverLimit || isNearLimit ? (
+        <p
+          id="search-length-hint"
+          className={`mt-2 inline-flex items-center gap-1.5 text-xs font-medium ${
+            isOverLimit ? 'text-amber-800' : 'text-ink-muted'
+          }`}
+          role={isOverLimit ? 'alert' : undefined}
+        >
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {isOverLimit
+            ? `Query is ${trimmedLen} characters (maximum ${MAX_QUERY_LENGTH}). Shorten it to search.`
+            : `${trimmedLen}/${MAX_QUERY_LENGTH} characters used.`}
+        </p>
+      ) : null}
 
       <div className="mt-3 flex flex-col gap-2.5 border-t border-line pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -98,7 +125,7 @@ export function SearchBar({
                   state: e.target.value || undefined,
                 })
               }
-              className="h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink transition-colors hover:border-line-strong focus:border-brand focus:outline-none sm:w-48"
+              className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink transition-colors hover:border-line-strong focus:border-brand focus:outline-none sm:h-9 sm:w-48"
             >
               <option value="">All states</option>
               {states.map((st) => (
@@ -119,7 +146,7 @@ export function SearchBar({
                   status: e.target.value || undefined,
                 })
               }
-              className="h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink transition-colors hover:border-line-strong focus:border-brand focus:outline-none sm:w-48"
+              className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink transition-colors hover:border-line-strong focus:border-brand focus:outline-none sm:h-9 sm:w-48"
             >
               <option value="">All statuses</option>
               {statuses.map((st) => (
@@ -135,7 +162,7 @@ export function SearchBar({
           <button
             type="button"
             onClick={onClearAll}
-            className="inline-flex items-center justify-center gap-1 self-start rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-navy sm:self-auto"
+            className="inline-flex min-h-[36px] items-center justify-center gap-1 self-start rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-navy sm:self-auto"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
             Reset all

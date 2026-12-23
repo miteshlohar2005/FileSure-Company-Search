@@ -1,0 +1,297 @@
+import { useEffect } from 'react'
+import { X, Scale, Trash2 } from 'lucide-react'
+import type { Company, CompanyStatus } from '../types/company'
+import {
+  MAX_COMPARE_ITEMS,
+  formatIncorporationDate,
+  formatInrCurrency,
+} from '../utils/resultPresentation'
+
+function getStatusClasses(status: CompanyStatus): string {
+  switch (status) {
+    case 'Active':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-800'
+    case 'Strike Off':
+      return 'border-slate-200 bg-slate-100 text-slate-700'
+    case 'Amalgamated':
+      return 'border-blue-200 bg-blue-50 text-blue-800'
+    case 'Under Liquidation':
+      return 'border-amber-200 bg-amber-50 text-amber-800'
+  }
+}
+
+export interface ComparisonBarProps {
+  companies: Company[]
+  onOpen: () => void
+  onRemove: (companyNumber: string) => void
+  onClear: () => void
+}
+
+export function ComparisonBar({ companies, onOpen, onRemove, onClear }: ComparisonBarProps) {
+  if (companies.length === 0) return null
+
+  return (
+    <div
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 shadow-lg backdrop-blur"
+      role="region"
+      aria-label="Company comparison tray"
+    >
+      <div className="mx-auto flex max-w-6xl flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-navy">
+            <Scale className="h-4 w-4 text-brand" aria-hidden="true" />
+            Compare ({companies.length}/{MAX_COMPARE_ITEMS})
+          </span>
+
+          <div className="flex min-w-0 flex-wrap gap-1.5">
+            {companies.map((company) => (
+              <span
+                key={company.company_number}
+                className="inline-flex max-w-full items-center gap-1 rounded-full border border-line bg-canvas px-2.5 py-1 text-xs text-ink"
+              >
+                <span className="max-w-[140px] truncate font-medium sm:max-w-[180px]">
+                  {company.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onRemove(company.company_number)}
+                  aria-label={`Remove ${company.name} (${company.company_number}) from comparison`}
+                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-line hover:text-navy"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={onClear}
+            className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-navy"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Clear
+          </button>
+          <button
+            type="button"
+            onClick={onOpen}
+            className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover sm:flex-initial"
+          >
+            <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+            View Comparison
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export interface ComparisonPanelProps {
+  companies: Company[]
+  isOpen: boolean
+  onClose: () => void
+  onRemove: (companyNumber: string) => void
+  onClear: () => void
+}
+
+export function ComparisonPanel({
+  companies,
+  isOpen,
+  onClose,
+  onRemove,
+  onClear,
+}: ComparisonPanelProps) {
+  useEffect(() => {
+    if (!isOpen) return
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, onClose])
+
+  if (!isOpen || companies.length === 0) return null
+
+  const rows: Array<{ label: string; render: (c: Company) => React.ReactNode }> = [
+    {
+      label: 'Company Number (CIN)',
+      render: (c) => (
+        <span className="break-all font-mono text-xs font-semibold tabular-nums text-navy">
+          {c.company_number}
+        </span>
+      ),
+    },
+    {
+      label: 'Former Name',
+      render: (c) => (
+        <span className="text-xs text-ink">
+          {c.old_name ?? <span className="text-ink-muted">None recorded</span>}
+        </span>
+      ),
+    },
+    {
+      label: 'State',
+      render: (c) => <span className="text-xs font-medium text-ink">{c.state}</span>,
+    },
+    {
+      label: 'Incorporated',
+      render: (c) => (
+        <span className="text-xs tabular-nums text-ink">
+          {formatIncorporationDate(c.incorporated)}
+        </span>
+      ),
+    },
+    {
+      label: 'Status',
+      render: (c) => (
+        <span
+          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${getStatusClasses(c.status)}`}
+        >
+          {c.status}
+        </span>
+      ),
+    },
+    {
+      label: 'Paid-up Capital',
+      render: (c) => (
+        <span className="text-xs font-semibold tabular-nums text-navy">
+          {formatInrCurrency(c.paid_up_capital_inr)}
+        </span>
+      ),
+    },
+  ]
+
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-end justify-center bg-navy/45 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="comparison-dialog-title"
+    >
+      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-2xl sm:rounded-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3.5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-brand">
+              <Scale className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 id="comparison-dialog-title" className="text-sm font-bold text-navy sm:text-base">
+                Compare Companies ({companies.length}/{MAX_COMPARE_ITEMS})
+              </h2>
+              <p className="text-[11px] text-ink-muted">
+                Side-by-side view from the local demonstration dataset.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={onClear}
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-navy"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Clear all
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close comparison dialog"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-muted transition-colors hover:border-line-strong hover:text-navy"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-y-auto p-4 sm:p-6">
+          {companies.length === 1 ? (
+            <p className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-navy">
+              Select up to {MAX_COMPARE_ITEMS - 1} more companies from search results to compare
+              them side by side.
+            </p>
+          ) : null}
+
+          {/* Desktop side-by-side table */}
+          <div className="hidden overflow-x-auto rounded-xl border border-line md:block">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-line bg-canvas">
+                  <th
+                    scope="col"
+                    className="w-44 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-muted"
+                  >
+                    Attribute
+                  </th>
+                  {companies.map((c) => (
+                    <th key={c.company_number} scope="col" className="min-w-[180px] px-4 py-3 align-top">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-sm font-semibold leading-snug text-navy">
+                          {c.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onRemove(c.company_number)}
+                          aria-label={`Remove ${c.name} (${c.company_number}) from comparison`}
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-line/70 hover:text-navy"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((row) => (
+                  <tr key={row.label} className="align-top">
+                    <th scope="row" className="bg-canvas/50 px-4 py-3 text-xs font-medium text-ink-muted">
+                      {row.label}
+                    </th>
+                    {companies.map((c) => (
+                      <td key={c.company_number} className="px-4 py-3">
+                        {row.render(c)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile stacked comparison cards (zero horizontal overflow at 320px) */}
+          <div className="grid grid-cols-1 gap-3 md:hidden">
+            {companies.map((c) => (
+              <div key={c.company_number} className="rounded-xl border border-line bg-canvas/40 p-3.5">
+                <div className="flex items-start justify-between gap-2 border-b border-line pb-2.5">
+                  <h3 className="text-sm font-semibold leading-snug text-navy">{c.name}</h3>
+                  <button
+                    type="button"
+                    onClick={() => onRemove(c.company_number)}
+                    aria-label={`Remove ${c.name} (${c.company_number}) from comparison`}
+                    className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[11px] font-medium text-ink-muted hover:text-navy"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                    Remove
+                  </button>
+                </div>
+                <dl className="mt-2.5 space-y-2">
+                  {rows.map((row) => (
+                    <div key={row.label} className="flex flex-col gap-0.5">
+                      <dt className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+                        {row.label}
+                      </dt>
+                      <dd>{row.render(c)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

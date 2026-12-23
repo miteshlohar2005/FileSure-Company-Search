@@ -60,8 +60,8 @@ export function Header({ totalRecords, onReset }: HeaderProps) {
               {totalRecords.toLocaleString('en-IN')} indexed records
             </span>
           ) : null}
-          <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-brand">
-            Demo
+          <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-brand">
+            Demo Dataset
           </span>
         </div>
       </div>

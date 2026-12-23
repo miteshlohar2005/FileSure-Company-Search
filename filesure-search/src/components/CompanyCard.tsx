@@ -1,29 +1,34 @@
 import { useState } from 'react'
-import { Copy, Check, MapPin, Calendar, IndianRupee, History, Info } from 'lucide-react'
-import type { SearchResultItem } from '../search/useSearch'
-import type { CompanyStatus } from '../types/company'
+import {
+  Copy,
+  Check,
+  AlertCircle,
+  MapPin,
+  Calendar,
+  IndianRupee,
+  History,
+  Info,
+  Scale,
+  Sparkles,
+} from 'lucide-react'
+import type { SearchFilters, SearchResultItem } from '../search/useSearch'
+import type { Company, CompanyStatus } from '../types/company'
+import {
+  formatIncorporationDate,
+  formatInrCurrency,
+  getFriendlyExplanation,
+  getHighlightSegments,
+} from '../utils/resultPresentation'
 
 export interface CompanyCardProps {
   item: SearchResultItem
+  query: string
+  filters: SearchFilters
+  isBestMatch?: boolean
   duplicateInfo?: { index: number; total: number }
-}
-
-const inrFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-})
-
-const dateFormatter = new Intl.DateTimeFormat('en-IN', {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-})
-
-function formatIncorporationDate(isoDate: string): string {
-  const parsed = new Date(`${isoDate}T00:00:00`)
-  if (Number.isNaN(parsed.getTime())) return isoDate
-  return dateFormatter.format(parsed)
+  isSelectedForCompare?: boolean
+  compareDisabled?: boolean
+  onToggleCompare?: (company: Company) => void
 }
 
 function getStatusClasses(status: CompanyStatus): string {
@@ -68,54 +73,111 @@ function getMatchBadge(matchType: string): { label: string; className: string } 
       }
     default:
       return {
-        label: 'Fuzzy Match',
+        label: 'Close Match',
         className: 'border-violet-200 bg-violet-50 text-violet-700',
       }
   }
 }
 
-export function CompanyCard({ item, duplicateInfo }: CompanyCardProps) {
-  const [copied, setCopied] = useState(false)
-  const { company, matchType, metadata } = item
+function HighlightedText({ text, query }: { text: string; query: string }) {
+  const segments = getHighlightSegments(text, query)
+  return (
+    <>
+      {segments.map((seg, idx) =>
+        seg.matched ? (
+          <mark
+            key={`${idx}-${seg.text}`}
+            className="rounded-sm bg-blue-100 px-0.5 font-semibold text-navy"
+          >
+            {seg.text}
+          </mark>
+        ) : (
+          <span key={`${idx}-${seg.text}`}>{seg.text}</span>
+        )
+      )}
+    </>
+  )
+}
+
+export function CompanyCard({
+  item,
+  query,
+  filters,
+  isBestMatch = false,
+  duplicateInfo,
+  isSelectedForCompare = false,
+  compareDisabled = false,
+  onToggleCompare,
+}: CompanyCardProps) {
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle')
+  const { company, matchType } = item
   const matchBadge = getMatchBadge(matchType)
+  const explanation = getFriendlyExplanation(item, query, filters)
 
   async function handleCopyCin() {
+    let success = false
     try {
-      await navigator.clipboard.writeText(company.company_number)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1800)
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(company.company_number)
+        success = true
+      } else {
+        throw new Error('Clipboard API unavailable')
+      }
     } catch {
-      const textarea = document.createElement('textarea')
-      textarea.value = company.company_number
-      textarea.style.position = 'fixed'
-      textarea.style.opacity = '0'
-      document.body.appendChild(textarea)
-      textarea.select()
-      document.execCommand('copy')
-      document.body.removeChild(textarea)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1800)
+      try {
+        const textarea = document.createElement('textarea')
+        textarea.value = company.company_number
+        textarea.setAttribute('readonly', '')
+        textarea.style.position = 'fixed'
+        textarea.style.opacity = '0'
+        document.body.appendChild(textarea)
+        textarea.select()
+        success = document.execCommand('copy')
+        document.body.removeChild(textarea)
+      } catch {
+        success = false
+      }
     }
+
+    setCopyState(success ? 'copied' : 'error')
+    window.setTimeout(() => setCopyState('idle'), 2200)
   }
 
   return (
-    <article className="flex h-full min-w-0 flex-col rounded-xl border border-line bg-surface p-4 shadow-xs transition-all hover:border-brand/50 hover:shadow-md sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <article
+      className={`flex h-full min-w-0 flex-col rounded-xl border bg-surface p-4 shadow-xs transition-all sm:p-5 ${
+        isSelectedForCompare
+          ? 'border-brand ring-1 ring-brand/30'
+          : 'border-line hover:border-brand/50 hover:shadow-md'
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span
           className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getStatusClasses(company.status)}`}
         >
           {company.status}
         </span>
 
-        <span
-          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${matchBadge.className}`}
-        >
-          {matchBadge.label}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {isBestMatch ? (
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-brand"
+              aria-label="Highest-ranked approximate match for this search"
+            >
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              Best match
+            </span>
+          ) : null}
+          <span
+            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${matchBadge.className}`}
+          >
+            {matchBadge.label}
+          </span>
+        </div>
       </div>
 
-      <h3 className="mt-3 text-base font-semibold leading-snug text-ink sm:text-[17px]">
-        {company.name}
+      <h3 className="mt-3 break-words text-base font-semibold leading-snug text-ink sm:text-[17px]">
+        <HighlightedText text={company.name} query={query} />
       </h3>
 
       {duplicateInfo ? (
@@ -137,16 +199,23 @@ export function CompanyCard({ item, duplicateInfo }: CompanyCardProps) {
           type="button"
           onClick={handleCopyCin}
           aria-label={`Copy company number ${company.company_number}`}
-          className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
-            copied
+          className={`inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+            copyState === 'copied'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-              : 'border-line bg-surface text-ink-muted hover:border-brand/40 hover:text-brand'
+              : copyState === 'error'
+                ? 'border-red-200 bg-red-50 text-red-700'
+                : 'border-line bg-surface text-ink-muted hover:border-brand/40 hover:text-brand'
           }`}
         >
-          {copied ? (
+          {copyState === 'copied' ? (
             <>
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Copied</span>
+            </>
+          ) : copyState === 'error' ? (
+            <>
+              <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Failed</span>
             </>
           ) : (
             <>
@@ -155,18 +224,26 @@ export function CompanyCard({ item, duplicateInfo }: CompanyCardProps) {
             </>
           )}
         </button>
+        <span className="sr-only" role="status" aria-live="polite">
+          {copyState === 'copied'
+            ? `Copied ${company.company_number} to clipboard`
+            : copyState === 'error'
+              ? `Could not copy ${company.company_number}. Please copy it manually.`
+              : ''}
+        </span>
       </div>
 
       {company.old_name ? (
         <div className="mt-3 flex items-start gap-2 rounded-lg border border-indigo-100 bg-indigo-50/60 px-3 py-2 text-xs text-indigo-900">
           <History className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-600" aria-hidden="true" />
           <span className="min-w-0 break-words">
-            <span className="font-semibold">Formerly:</span> {company.old_name}
+            <span className="font-semibold">Formerly:</span>{' '}
+            <HighlightedText text={company.old_name} query={query} />
           </span>
         </div>
       ) : null}
 
-      <dl className="mt-4 grid grid-cols-1 gap-2 text-xs text-ink-muted sm:grid-cols-2">
+      <dl className="mt-3.5 grid grid-cols-1 gap-2 text-xs text-ink-muted sm:grid-cols-2">
         <div className="flex items-center gap-1.5">
           <MapPin className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
           <dt className="sr-only">State</dt>
@@ -185,15 +262,46 @@ export function CompanyCard({ item, duplicateInfo }: CompanyCardProps) {
           <IndianRupee className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
           <dt className="text-ink-muted">Paid-up capital:</dt>
           <dd className="tabular-nums font-semibold text-navy">
-            {inrFormatter.format(company.paid_up_capital_inr)}
+            {formatInrCurrency(company.paid_up_capital_inr)}
           </dd>
         </div>
       </dl>
 
       <div className="mt-auto pt-3">
-        <div className="flex items-start gap-1.5 border-t border-line pt-2.5 text-[11px] leading-relaxed text-ink-muted">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
-          <span className="min-w-0 break-words">{metadata.explanation}</span>
+        <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
+          <div className="flex min-w-0 items-start gap-1.5 text-[11px] leading-relaxed text-ink-muted">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
+            <span className="min-w-0 break-words">{explanation}</span>
+          </div>
+
+          {onToggleCompare ? (
+            <button
+              type="button"
+              onClick={() => onToggleCompare(company)}
+              disabled={!isSelectedForCompare && compareDisabled}
+              aria-pressed={isSelectedForCompare}
+              aria-label={
+                isSelectedForCompare
+                  ? `Remove ${company.name} (${company.company_number}) from comparison`
+                  : compareDisabled
+                    ? 'Maximum 3 companies selected for comparison'
+                    : `Add ${company.name} (${company.company_number}) to comparison`
+              }
+              title={
+                !isSelectedForCompare && compareDisabled
+                  ? 'You can compare up to 3 companies at a time'
+                  : undefined
+              }
+              className={`inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                isSelectedForCompare
+                  ? 'border-brand bg-brand text-white hover:bg-brand-hover'
+                  : 'border-line bg-surface text-navy hover:border-brand/50 hover:text-brand disabled:cursor-not-allowed disabled:opacity-50'
+              }`}
+            >
+              <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isSelectedForCompare ? 'Added' : 'Compare'}</span>
+            </button>
+          ) : null}
         </div>
       </div>
     </article>

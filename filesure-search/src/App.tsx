@@ -1,22 +1,34 @@
 import { useState, useEffect, useMemo } from 'react'
 import {
   Building2,
+  Database,
+  MapPin,
+  Activity,
   Hash,
   History,
   Sparkles,
   SearchX,
   AlertCircle,
+  AlertTriangle,
   Loader2,
   ArrowRight,
   RotateCcw,
+  X,
 } from 'lucide-react'
 import { performSearch } from './search/useSearch'
 import type { SearchFilters, SearchResultItem } from './search/useSearch'
-import type { Company, DatasetStats } from './types/company'
+import type { Company } from './types/company'
 import { parseCsvContent, computeStats } from './data/csvUtils'
 import { Header } from './components/Header'
 import { SearchBar } from './components/SearchBar'
 import { CompanyCard } from './components/CompanyCard'
+import { ComparisonBar, ComparisonPanel } from './components/ComparisonPanel'
+import {
+  MAX_COMPARE_ITEMS,
+  MAX_QUERY_LENGTH,
+  getDuplicateSummaryMessage,
+  shouldShowBestMatch,
+} from './utils/resultPresentation'
 
 interface ExampleQuery {
   label: string
@@ -54,13 +66,15 @@ const EXAMPLE_QUERIES: ExampleQuery[] = [
 
 function App() {
   const [query, setQuery] = useState('')
+  const [submittedQuery, setSubmittedQuery] = useState('')
   const [filters, setFilters] = useState<SearchFilters>({})
   const [allCompanies, setAllCompanies] = useState<Company[]>([])
   const [results, setResults] = useState<SearchResultItem[]>([])
-  const [stats, setStats] = useState<DatasetStats | null>(null)
   const [hasSearched, setHasSearched] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [selectedForCompare, setSelectedForCompare] = useState<Company[]>([])
+  const [isCompareOpen, setIsCompareOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -118,18 +132,27 @@ function App() {
     return lookup
   }, [results])
 
+  const duplicateSummary = useMemo(() => getDuplicateSummaryMessage(results), [results])
+
+  const isSubmittedQueryTooLong = hasSearched && submittedQuery.length > MAX_QUERY_LENGTH
+
+  const selectedCompareSet = useMemo(
+    () => new Set(selectedForCompare.map((c) => c.company_number)),
+    [selectedForCompare]
+  )
+
   function executeSearch(nextQuery: string, nextFilters: SearchFilters) {
     const trimmed = nextQuery.trim()
     const hasActiveFilters = Boolean(nextFilters.state || nextFilters.status)
     if (!trimmed && !hasActiveFilters) {
       setHasSearched(false)
+      setSubmittedQuery('')
       setResults([])
-      setStats(null)
       return
     }
     const outcome = performSearch(allCompanies, trimmed, nextFilters)
     setResults(outcome.results)
-    setStats(outcome.stats)
+    setSubmittedQuery(trimmed)
     setHasSearched(true)
   }
 
@@ -137,11 +160,40 @@ function App() {
     executeSearch(query, filters)
   }
 
+  function handleClearQuery() {
+    setQuery('')
+    if (filters.state || filters.status) {
+      executeSearch('', filters)
+    } else {
+      setSubmittedQuery('')
+      setResults([])
+      setHasSearched(false)
+    }
+  }
+
   function handleFilterChange(nextFilters: SearchFilters) {
     setFilters(nextFilters)
     if (hasSearched || query.trim() || nextFilters.state || nextFilters.status) {
       executeSearch(query, nextFilters)
     }
+  }
+
+  function handleRemoveStateFilter() {
+    handleFilterChange({ ...filters, state: undefined })
+  }
+
+  function handleRemoveStatusFilter() {
+    handleFilterChange({ ...filters, status: undefined })
+  }
+
+  function handleClearFiltersOnly() {
+    handleFilterChange({})
+  }
+
+  function handleShortenQuery() {
+    const shortened = query.trim().slice(0, MAX_QUERY_LENGTH).trim()
+    setQuery(shortened)
+    executeSearch(shortened, filters)
   }
 
   function handleExampleClick(exampleQuery: string) {
@@ -152,50 +204,93 @@ function App() {
 
   function handleReset() {
     setQuery('')
+    setSubmittedQuery('')
     setFilters({})
     setResults([])
-    setStats(null)
     setHasSearched(false)
   }
 
+  function handleToggleCompare(company: Company) {
+    setSelectedForCompare((prev) => {
+      const exists = prev.some((c) => c.company_number === company.company_number)
+      if (exists) {
+        const next = prev.filter((c) => c.company_number !== company.company_number)
+        if (next.length === 0) setIsCompareOpen(false)
+        return next
+      }
+      if (prev.length >= MAX_COMPARE_ITEMS) return prev
+      return [...prev, company]
+    })
+  }
+
+  function handleRemoveCompare(companyNumber: string) {
+    setSelectedForCompare((prev) => {
+      const next = prev.filter((c) => c.company_number !== companyNumber)
+      if (next.length === 0) setIsCompareOpen(false)
+      return next
+    })
+  }
+
+  function handleClearCompare() {
+    setSelectedForCompare([])
+    setIsCompareOpen(false)
+  }
+
   const statCards = [
-    { label: 'Total Records', value: datasetStats.totalRecords },
-    { label: 'Unique Names', value: datasetStats.uniqueNames },
-    { label: 'With Former Name', value: datasetStats.recordsWithOldName },
-    { label: 'States / UTs', value: datasetStats.statesCount },
-    { label: 'Statuses', value: datasetStats.statusesCount },
+    { label: 'Total Records', value: datasetStats.totalRecords, icon: Database },
+    { label: 'Unique Names', value: datasetStats.uniqueNames, icon: Building2 },
+    { label: 'With Former Name', value: datasetStats.recordsWithOldName, icon: History },
+    { label: 'States / UTs', value: datasetStats.statesCount, icon: MapPin },
+    { label: 'Statuses', value: datasetStats.statusesCount, icon: Activity },
   ]
+
+  const liveAnnouncement = loading
+    ? 'Loading company dataset.'
+    : !hasSearched
+      ? ''
+      : isSubmittedQueryTooLong
+        ? `Search query exceeds ${MAX_QUERY_LENGTH} characters. Shorten your query to search.`
+        : results.length === 0
+          ? 'No matching companies found.'
+          : `${results.length} ${results.length === 1 ? 'result' : 'results'} found.${duplicateSummary ? ` ${duplicateSummary}` : ''}`
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <Header totalRecords={datasetStats.totalRecords} onReset={handleReset} />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-8 sm:px-6 sm:pt-12">
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {liveAnnouncement}
+      </div>
+
+      <main
+        className={`mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 ${
+          hasSearched ? 'pt-4 sm:pt-6' : 'pt-6 sm:pt-8'
+        } ${selectedForCompare.length > 0 ? 'pb-28' : 'pb-10'}`}
+      >
         <section className={hasSearched ? 'mx-auto max-w-4xl' : 'mx-auto max-w-3xl text-center'}>
           {!hasSearched ? (
-            <div className="mb-7">
+            <div className="mb-5">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-brand">
                 <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Indian Company Registry Search
               </span>
-              <h1 className="mt-4 text-3xl font-bold tracking-tight text-navy sm:text-5xl">
+              <h1 className="mt-3 text-3xl font-bold tracking-tight text-navy sm:text-5xl">
                 Find the right company.
               </h1>
-              <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-ink-muted sm:text-base">
-                Search registered companies by current name, historical former name, or Corporate
-                Identification Number (CIN) with typo-tolerant ranking and instant state or status
-                filtering.
+              <p className="mx-auto mt-2.5 max-w-xl text-sm leading-relaxed text-ink-muted sm:text-base">
+                Search by current name, former name, or CIN with typo tolerance and instant
+                filters.
               </p>
             </div>
           ) : (
-            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-navy sm:text-2xl">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h1 className="text-lg font-bold tracking-tight text-navy sm:text-xl">
                 Company Search
               </h1>
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline"
+                className="inline-flex min-h-[32px] items-center gap-1.5 text-xs font-medium text-brand hover:underline"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Back to overview
@@ -211,6 +306,7 @@ function App() {
               statuses={availableStatuses}
               disabled={loading || Boolean(loadError)}
               onChange={setQuery}
+              onClearQuery={handleClearQuery}
               onSubmit={handleSearch}
               onFilterChange={handleFilterChange}
               onClearAll={handleReset}
@@ -218,8 +314,8 @@ function App() {
           </div>
 
           {!hasSearched && !loading && !loadError ? (
-            <div className="mt-5">
-              <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            <div className="mt-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 Try an example search
               </p>
               <div className="flex flex-wrap justify-center gap-2">
@@ -228,7 +324,7 @@ function App() {
                     key={example.query}
                     type="button"
                     onClick={() => handleExampleClick(example.query)}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-ink shadow-xs transition-colors hover:border-brand/50 hover:bg-blue-50/50 hover:text-navy"
+                    className="inline-flex min-h-[34px] max-w-full items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs text-ink shadow-xs transition-colors hover:border-brand/50 hover:bg-blue-50/50 hover:text-navy"
                   >
                     <span className="truncate font-medium">{example.label}</span>
                     <span className="hidden rounded bg-canvas px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted sm:inline">
@@ -242,7 +338,7 @@ function App() {
         </section>
 
         {loading ? (
-          <section className="mx-auto mt-10 max-w-md rounded-2xl border border-line bg-surface p-8 text-center shadow-xs">
+          <section className="mx-auto mt-8 max-w-md rounded-2xl border border-line bg-surface p-8 text-center shadow-xs">
             <Loader2 className="mx-auto h-7 w-7 animate-spin text-brand" aria-hidden="true" />
             <p className="mt-3 text-sm font-medium text-navy">Loading company dataset...</p>
             <p className="mt-1 text-xs text-ink-muted">Preparing local search index in browser.</p>
@@ -251,7 +347,7 @@ function App() {
 
         {!loading && loadError ? (
           <section
-            className="mx-auto mt-10 max-w-lg rounded-2xl border border-red-200 bg-red-50 p-6 text-center"
+            className="mx-auto mt-8 max-w-lg rounded-2xl border border-red-200 bg-red-50 p-6 text-center"
             role="alert"
           >
             <AlertCircle className="mx-auto h-7 w-7 text-red-600" aria-hidden="true" />
@@ -262,31 +358,40 @@ function App() {
 
         {!loading && !loadError && !hasSearched ? (
           <>
-            <section className="mt-10" aria-label="Dataset statistics">
+            <section className="mt-8" aria-label="Dataset statistics">
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
                   Dataset Overview
                 </h2>
                 <span className="text-xs text-ink-muted">
-                  Calculated dynamically from <code className="font-mono">companies.csv</code>
+                  Fictional sample data · calculated from{' '}
+                  <code className="font-mono">companies.csv</code>
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                {statCards.map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="rounded-xl border border-line bg-surface p-4 shadow-xs"
-                  >
-                    <p className="text-2xl font-bold tabular-nums tracking-tight text-navy">
-                      {stat.value.toLocaleString('en-IN')}
-                    </p>
-                    <p className="mt-1 text-xs font-medium text-ink-muted">{stat.label}</p>
-                  </div>
-                ))}
+                {statCards.map((stat) => {
+                  const Icon = stat.icon
+                  return (
+                    <div
+                      key={stat.label}
+                      className="rounded-xl border border-line bg-surface p-4 shadow-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-2xl font-bold tabular-nums tracking-tight text-navy">
+                          {stat.value.toLocaleString('en-IN')}
+                        </p>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-canvas text-ink-muted">
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs font-medium text-ink-muted">{stat.label}</p>
+                    </div>
+                  )
+                })}
               </div>
             </section>
 
-            <section className="mt-8" aria-label="Search guidance">
+            <section className="mt-7" aria-label="Search guidance">
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-muted">
                 How to Search
               </h2>
@@ -318,11 +423,11 @@ function App() {
                     <Sparkles className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <h3 className="mt-3 text-sm font-semibold text-navy">
-                    Duplicates &amp; Typo Tolerance
+                    Duplicates &amp; Comparison
                   </h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-                    Every distinct company number is preserved — duplicate names across states are
-                    clearly labeled with CIN, incorporation date, status, and paid-up capital.
+                    Every distinct CIN is preserved. Select up to three results to compare name
+                    history, state, status, incorporation date, and paid-up capital side by side.
                   </p>
                 </div>
               </div>
@@ -331,68 +436,139 @@ function App() {
         ) : null}
 
         {!loading && !loadError && hasSearched ? (
-          <section className="mt-7" aria-label="Search results">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+          <section className="mt-4" aria-label="Search results">
+            <div className="mb-3.5 flex flex-col gap-2 border-b border-line pb-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-sm font-semibold text-navy">
                   {results.length.toLocaleString('en-IN')}{' '}
                   {results.length === 1 ? 'result' : 'results'}
                 </p>
-                {query.trim() ? (
-                  <span className="text-xs text-ink-muted">
-                    for <span className="font-medium text-ink">&ldquo;{query.trim()}&rdquo;</span>
+                {submittedQuery ? (
+                  <span className="max-w-full truncate text-xs text-ink-muted">
+                    for{' '}
+                    <span className="font-medium text-ink">
+                      &ldquo;{submittedQuery.length > 48 ? `${submittedQuery.slice(0, 48)}…` : submittedQuery}&rdquo;
+                    </span>
                   </span>
                 ) : (
                   <span className="text-xs text-ink-muted">matching active filters</span>
                 )}
-                {stats && stats.uniqueNames < results.length ? (
+                {duplicateSummary ? (
                   <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-                    Duplicate names present ({stats.uniqueNames} unique)
+                    {duplicateSummary}
                   </span>
                 ) : null}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                {filters.state ? (
-                  <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 font-medium text-navy">
-                    State: {filters.state}
-                  </span>
-                ) : null}
-                {filters.status ? (
-                  <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 font-medium text-navy">
-                    Status: {filters.status}
-                  </span>
-                ) : null}
-              </div>
+              {filters.state || filters.status ? (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  {filters.state ? (
+                    <button
+                      type="button"
+                      onClick={handleRemoveStateFilter}
+                      aria-label={`Remove state filter: ${filters.state}`}
+                      className="inline-flex min-h-[28px] items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 font-medium text-navy transition-colors hover:border-brand/40 hover:bg-blue-50/40"
+                    >
+                      <span>State: {filters.state}</span>
+                      <X className="h-3 w-3 text-ink-muted" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                  {filters.status ? (
+                    <button
+                      type="button"
+                      onClick={handleRemoveStatusFilter}
+                      aria-label={`Remove status filter: ${filters.status}`}
+                      className="inline-flex min-h-[28px] items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 font-medium text-navy transition-colors hover:border-brand/40 hover:bg-blue-50/40"
+                    >
+                      <span>Status: {filters.status}</span>
+                      <X className="h-3 w-3 text-ink-muted" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
-            {results.length > 0 ? (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {results.map((item) => (
+            {isSubmittedQueryTooLong ? (
+              <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center shadow-xs sm:p-8">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                  <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <h2 className="mt-3 text-lg font-semibold text-navy">Search query is too long</h2>
+                <p className="mt-1.5 text-sm text-ink-muted">
+                  Please keep queries to {MAX_QUERY_LENGTH} characters or fewer. Your search has{' '}
+                  {submittedQuery.length} characters.
+                </p>
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleShortenQuery}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-hover"
+                  >
+                    Shorten to {MAX_QUERY_LENGTH} characters
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-2 text-xs font-semibold text-navy transition-colors hover:border-brand/50"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Clear search
+                  </button>
+                </div>
+              </div>
+            ) : results.length > 0 ? (
+              <div
+                className={
+                  results.length === 1
+                    ? 'mx-auto w-full max-w-lg'
+                    : 'grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'
+                }
+              >
+                {results.map((item, idx) => (
                   <CompanyCard
                     key={item.company.company_number}
                     item={item}
+                    query={submittedQuery}
+                    filters={filters}
+                    isBestMatch={shouldShowBestMatch(results, idx)}
                     duplicateInfo={duplicateLookup.get(item.company.company_number)}
+                    isSelectedForCompare={selectedCompareSet.has(item.company.company_number)}
+                    compareDisabled={selectedForCompare.length >= MAX_COMPARE_ITEMS}
+                    onToggleCompare={handleToggleCompare}
                   />
                 ))}
               </div>
             ) : (
-              <div className="mx-auto max-w-xl rounded-2xl border border-line bg-surface p-8 text-center shadow-xs">
+              <div className="mx-auto max-w-xl rounded-2xl border border-line bg-surface p-6 text-center shadow-xs sm:p-8">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-canvas text-ink-muted">
                   <SearchX className="h-6 w-6" aria-hidden="true" />
                 </div>
                 <h2 className="mt-4 text-lg font-semibold text-navy">No matching companies found</h2>
                 <p className="mt-1.5 text-sm text-ink-muted">
-                  {query.trim()
-                    ? `No records matched "${query.trim()}" with the current filters.`
+                  {submittedQuery
+                    ? `No records matched "${submittedQuery}" with the current filters.`
                     : 'No records matched the selected filter combination.'}
                 </p>
 
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  {filters.state || filters.status ? (
+                    <button
+                      type="button"
+                      onClick={handleClearFiltersOnly}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-hover"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      Remove filters
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-hover"
+                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
+                      filters.state || filters.status
+                        ? 'border border-line bg-surface text-navy hover:border-brand/50 hover:bg-canvas'
+                        : 'bg-brand text-white hover:bg-brand-hover'
+                    }`}
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     Clear search &amp; filters
@@ -400,7 +576,7 @@ function App() {
                   <button
                     type="button"
                     onClick={() => handleExampleClick('Bluepeak Infra India Limited')}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-2 text-xs font-semibold text-navy transition-colors hover:border-brand/50 hover:bg-canvas"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-2 text-xs font-semibold text-navy transition-colors hover:border-brand/50 hover:bg-canvas"
                   >
                     Try example query
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -408,8 +584,8 @@ function App() {
                 </div>
 
                 <p className="mt-5 border-t border-line pt-4 text-xs text-ink-muted">
-                  Searched across {datasetStats.totalRecords.toLocaleString('en-IN')} records (
-                  {datasetStats.uniqueNames.toLocaleString('en-IN')} unique names,{' '}
+                  Searched across {datasetStats.totalRecords.toLocaleString('en-IN')} fictional
+                  sample records ({datasetStats.uniqueNames.toLocaleString('en-IN')} unique names,{' '}
                   {datasetStats.recordsWithOldName.toLocaleString('en-IN')} former names).
                 </p>
               </div>
@@ -419,14 +595,29 @@ function App() {
       </main>
 
       <footer className="border-t border-line bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-4 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p className="font-medium text-navy">FileSure · Intelligent Company Search</p>
           <p>
-            Fictional dataset disclaimer: All 600 company records are synthetic sample data stored
-            locally for demonstration purposes only.
+            Fictional demonstration dataset: all 600 company records are synthetic sample data
+            stored locally in your browser.
           </p>
         </div>
       </footer>
+
+      <ComparisonBar
+        companies={selectedForCompare}
+        onOpen={() => setIsCompareOpen(true)}
+        onRemove={handleRemoveCompare}
+        onClear={handleClearCompare}
+      />
+
+      <ComparisonPanel
+        companies={selectedForCompare}
+        isOpen={isCompareOpen}
+        onClose={() => setIsCompareOpen(false)}
+        onRemove={handleRemoveCompare}
+        onClear={handleClearCompare}
+      />
     </div>
   )
 }

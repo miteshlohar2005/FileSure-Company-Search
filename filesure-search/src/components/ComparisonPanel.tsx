@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { X, Scale, Trash2 } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { X, Scale, Trash2, CheckCircle2, Ban, GitMerge, AlertTriangle } from 'lucide-react'
 import type { Company, CompanyStatus } from '../types/company'
 import {
   MAX_COMPARE_ITEMS,
@@ -7,17 +7,39 @@ import {
   formatInrCurrency,
 } from '../utils/resultPresentation'
 
-function getStatusClasses(status: CompanyStatus): string {
+function getStatusMeta(status: CompanyStatus): {
+  classes: string
+  Icon: typeof CheckCircle2
+} {
   switch (status) {
     case 'Active':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-800'
+      return { classes: 'border-emerald-200 bg-emerald-50 text-emerald-800', Icon: CheckCircle2 }
     case 'Strike Off':
-      return 'border-slate-200 bg-slate-100 text-slate-700'
+      return { classes: 'border-slate-200 bg-slate-100 text-slate-700', Icon: Ban }
     case 'Amalgamated':
-      return 'border-blue-200 bg-blue-50 text-blue-800'
+      return { classes: 'border-blue-200 bg-blue-50 text-blue-800', Icon: GitMerge }
     case 'Under Liquidation':
-      return 'border-amber-200 bg-amber-50 text-amber-800'
+      return { classes: 'border-amber-200 bg-amber-50 text-amber-800', Icon: AlertTriangle }
   }
+}
+
+function isElementVisible(el: HTMLElement, boundary: HTMLElement): boolean {
+  let node: HTMLElement | null = el
+  while (node && node !== boundary) {
+    if (node.getAttribute('aria-hidden') === 'true') return false
+    const style = window.getComputedStyle(node)
+    if (style.display === 'none' || style.visibility === 'hidden') return false
+    node = node.parentElement
+  }
+  return true
+}
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  const selector =
+    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  return Array.from(container.querySelectorAll<HTMLElement>(selector)).filter((el) =>
+    isElementVisible(el, container)
+  )
 }
 
 export interface ComparisonBarProps {
@@ -56,7 +78,7 @@ export function ComparisonBar({ companies, onOpen, onRemove, onClear }: Comparis
                   type="button"
                   onClick={() => onRemove(company.company_number)}
                   aria-label={`Remove ${company.name} (${company.company_number}) from comparison`}
-                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-line hover:text-navy"
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-line hover:text-navy"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>
@@ -103,11 +125,64 @@ export function ComparisonPanel({
   onRemove,
   onClear,
 }: ComparisonPanelProps) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null)
+  const wasOpenRef = useRef(false)
+
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      previouslyFocusedRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null
+      closeButtonRef.current?.focus()
+    } else if (!isOpen && wasOpenRef.current) {
+      const target = previouslyFocusedRef.current
+      previouslyFocusedRef.current = null
+      if (target && document.contains(target)) {
+        target.focus()
+      }
+    }
+    wasOpenRef.current = isOpen
+  }, [isOpen])
+
+  useEffect(() => {
+    return () => {
+      if (wasOpenRef.current && previouslyFocusedRef.current) {
+        const target = previouslyFocusedRef.current
+        if (document.contains(target)) {
+          target.focus()
+        }
+      }
+    }
+  }, [])
+
   useEffect(() => {
     if (!isOpen) return
+
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onClose()
+        return
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = getFocusableElements(dialogRef.current)
+        if (focusable.length === 0) return
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        const active = document.activeElement
+        if (e.shiftKey) {
+          if (active === first || !dialogRef.current.contains(active)) {
+            e.preventDefault()
+            last.focus()
+          }
+        } else if (active === last || !dialogRef.current.contains(active)) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
     }
+
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isOpen, onClose])
@@ -145,13 +220,17 @@ export function ComparisonPanel({
     },
     {
       label: 'Status',
-      render: (c) => (
-        <span
-          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${getStatusClasses(c.status)}`}
-        >
-          {c.status}
-        </span>
-      ),
+      render: (c) => {
+        const { classes, Icon } = getStatusMeta(c.status)
+        return (
+          <span
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${classes}`}
+          >
+            <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+            {c.status}
+          </span>
+        )
+      },
     },
     {
       label: 'Paid-up Capital',
@@ -169,8 +248,14 @@ export function ComparisonPanel({
       role="dialog"
       aria-modal="true"
       aria-labelledby="comparison-dialog-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-2xl sm:rounded-2xl">
+      <div
+        ref={dialogRef}
+        className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-2xl sm:rounded-2xl"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-brand">
@@ -196,6 +281,7 @@ export function ComparisonPanel({
               Clear all
             </button>
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
               aria-label="Close comparison dialog"

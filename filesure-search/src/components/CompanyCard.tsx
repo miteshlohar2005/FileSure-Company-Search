@@ -2,6 +2,10 @@ import { useState } from 'react'
 import {
   Copy,
   Check,
+  CheckCircle2,
+  Ban,
+  GitMerge,
+  AlertTriangle,
   AlertCircle,
   MapPin,
   Calendar,
@@ -31,16 +35,19 @@ export interface CompanyCardProps {
   onToggleCompare?: (company: Company) => void
 }
 
-function getStatusClasses(status: CompanyStatus): string {
+function getStatusMeta(status: CompanyStatus): {
+  classes: string
+  Icon: typeof CheckCircle2
+} {
   switch (status) {
     case 'Active':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-800'
+      return { classes: 'border-emerald-200 bg-emerald-50 text-emerald-800', Icon: CheckCircle2 }
     case 'Strike Off':
-      return 'border-slate-200 bg-slate-100 text-slate-700'
+      return { classes: 'border-slate-200 bg-slate-100 text-slate-700', Icon: Ban }
     case 'Amalgamated':
-      return 'border-blue-200 bg-blue-50 text-blue-800'
+      return { classes: 'border-blue-200 bg-blue-50 text-blue-800', Icon: GitMerge }
     case 'Under Liquidation':
-      return 'border-amber-200 bg-amber-50 text-amber-800'
+      return { classes: 'border-amber-200 bg-amber-50 text-amber-800', Icon: AlertTriangle }
   }
 }
 
@@ -143,6 +150,9 @@ export function CompanyCard({
     window.setTimeout(() => setCopyState('idle'), 2200)
   }
 
+  const statusMeta = getStatusMeta(company.status)
+  const StatusIcon = statusMeta.Icon
+
   return (
     <article
       className={`flex h-full min-w-0 flex-col rounded-xl border bg-surface p-4 shadow-xs transition-all sm:p-5 ${
@@ -153,8 +163,9 @@ export function CompanyCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span
-          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getStatusClasses(company.status)}`}
+          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusMeta.classes}`}
         >
+          <StatusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {company.status}
         </span>
 

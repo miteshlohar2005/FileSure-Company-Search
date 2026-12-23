@@ -1,171 +1,234 @@
-import type { Company, DatasetStats, CompanyStatus } from "../types/company";
+// Phase 2 Search Engine
+// Companies passed in from outside; CSV loading separate
+import Fuse from "fuse.js";
+import type { Company, DatasetStats } from "../types/company";
+
+const fuseIndexCache = new WeakMap<Company[], Fuse<Company>>();
+
+function getFuseIndex(companies: Company[]): Fuse<Company> {
+  let index = fuseIndexCache.get(companies);
+  if (!index) {
+    index = new Fuse(companies, {
+      keys: [
+        { name: "company_number", weight: 3 },
+        { name: "name", weight: 2 },
+        { name: "old_name", weight: 1.5 },
+      ],
+      threshold: 0.35,
+      ignoreLocation: true,
+      includeScore: true,
+      minMatchCharLength: 2,
+    });
+    fuseIndexCache.set(companies, index);
+  }
+  return index;
+}
 
 export interface SearchFilters {
   state?: string;
   status?: string;
 }
 
+export interface SearchResultMetadata {
+  matchType: string;
+  matchedField: string;
+  formerName: string | null;
+  explanation: string;
+}
+
+export interface SearchResultItem {
+  company: Company;
+  matchType: string;
+  metadata: SearchResultMetadata;
+}
+
 export interface SearchResults {
-  results: Company[];
+  results: SearchResultItem[];
   stats: DatasetStats;
   query: string;
 }
 
-/**
- * Perform a fuzzy search against the company dataset.
- * @param query The search text
- * @param filters Optional state and status filters
- */
-export async function performSearch(
-  query: string,
-  filters: SearchFilters = {}
-): Promise<SearchResults> {
-  // Load CSV data
-  const csvText = await fetch(new URL("data/companies.csv", import.meta.url || new URL(".", import.meta.url)).href).then(res => res.text());
+function normalizeQuery(text: string): string {
+  return text.trim().toLowerCase().replace(/\s+/g, " ").replace(/[^\w\s]/g, "").trim();
+}
 
-  // Parse CSV manually
-  const lines = csvText.trim().split("\n");
-  const companies: Company[] = [];
+function getNameStem(name: string): string {
+  return normalizeQuery(name)
+    .replace(/\b(private limited|pvt ltd|limited|ltd)\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
-  for (let i = 1; i < lines.length; i++) {
-    const row = lines[i].trim();
-    if (!row) continue;
+function fuzzyScore(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  var aLower = a.toLowerCase();
+  var bLower = b.toLowerCase();
+  if (aLower.includes(bLower) || bLower.includes(aLower)) return 0.7;
+  var longer = aLower.length > bLower.length ? aLower : bLower;
+  var shorter = aLower.length > bLower.length ? bLower : aLower;
+  var matches = 0;
+  for (var i = 0; i < shorter.length; i++) { if (longer[i] === shorter[i]) matches++; }
+  return longer.length > 0 ? matches / longer.length : 0;
+}
 
-    const fields = row.split(",");
-    if (fields.length < 7) continue;
+function performFuzzyMatch(companies: Company[], query: string): Array<{ company: Company; score: number }> {
+  const results: Array<{ company: Company; score: number }> = [];
+  var qLower = query.toLowerCase();
+  for (var i = 0; i < companies.length; i++) {
+    var c = companies[i];
+    var bestScore = 0;
+    var nameScore = fuzzyScore(c.name.toLowerCase(), qLower);
+    if (nameScore > bestScore) bestScore = nameScore;
+    if (c.old_name) { var oldScore = fuzzyScore(c.old_name.toLowerCase(), qLower); if (oldScore > bestScore) bestScore = oldScore; }
+    var cinScore = fuzzyScore(c.company_number.toLowerCase(), qLower);
+    if (cinScore > bestScore) bestScore = cinScore;
+    var stateScore = fuzzyScore(c.state.toLowerCase(), qLower);
+    if (stateScore > bestScore) bestScore = stateScore;
+    if (bestScore >= 0.5) results.push({ company: c, score: bestScore });
+  }
+  results.sort(function (a, b) { return b.score - a.score; });
+  return results;
+}
 
-    const company_number = fields[0].trim();
-    const name = fields[1].trim();
-    const old_name = fields[2]?.trim() ? fields[2].trim() : null;
-    const state = fields[3].trim();
-    const incorporated = fields[4].trim();
-    const status = fields[5].trim() as CompanyStatus || "Active";
-    const paid_up_capital_str = fields[6].trim();
-    let paid_up_capital_inr = 0;
-    if (paid_up_capital_str) {
-      const parsed = parseInt(paid_up_capital_str, 10);
-      if (!isNaN(parsed)) {
-        paid_up_capital_inr = parsed;
-      }
+export function performSearch(companies: Company[], rawQuery: string, filters: SearchFilters = {}): SearchResults {
+  // -- Step 1: normalize query --
+  var query = rawQuery.trim();
+  var hasFilters = Boolean(filters.state || filters.status);
+  if (!query) {
+    if (!hasFilters) {
+      return { results: [], stats: { totalRecords: 0, uniqueCompanyNumbers: 0, uniqueNames: 0, recordsWithOldName: 0, recordsWithoutOldName: 0, statesCount: 0, statusesCount: 0 }, query: "" };
     }
-    const validStatuses = ["Active", "Strike Off", "Amalgamated", "Under Liquidation"];
-    const normalizedStatus = validStatuses.includes(status) ? status : "Active";
-
-    companies.push({
-      company_number,
-      name,
-      old_name,
-      state,
-      incorporated,
-      status: normalizedStatus,
-      paid_up_capital_inr,
+    var filterOnly = companies.filter(function (c) {
+      if (filters.state && c.state !== filters.state) return false;
+      if (filters.status && c.status !== filters.status) return false;
+      return true;
     });
+    var filterOnlyResults: SearchResultItem[] = filterOnly.map(function (c) {
+      var parts: string[] = ["Filtered result"];
+      if (filters.state) parts.push("In " + c.state);
+      if (filters.status) parts.push("Status: " + c.status);
+      return {
+        company: c,
+        matchType: "filter_only",
+        metadata: {
+          matchType: "filter_only",
+          matchedField: "filters",
+          formerName: c.old_name,
+          explanation: parts.join(" | "),
+        },
+      };
+    });
+    var foUniqueCN = new Set(filterOnly.map(function (c) { return c.company_number; })).size;
+    var foUniqueNames = new Set(filterOnly.map(function (c) { return c.name; })).size;
+    var foWithOld = filterOnly.filter(function (c) { return c.old_name !== null; }).length;
+    var foWithoutOld = filterOnly.filter(function (c) { return c.old_name === null; }).length;
+    var foStates = new Set(filterOnly.map(function (c) { return c.state; })).size;
+    var foStatuses = new Set(filterOnly.map(function (c) { return c.status; })).size;
+    return {
+      results: filterOnlyResults,
+      stats: { totalRecords: filterOnlyResults.length, uniqueCompanyNumbers: foUniqueCN, uniqueNames: foUniqueNames, recordsWithOldName: foWithOld, recordsWithoutOldName: foWithoutOld, statesCount: foStates, statusesCount: foStatuses },
+      query: "",
+    };
+  }
+  if (query.length > 100) {
+    return { results: [], stats: { totalRecords: 0, uniqueCompanyNumbers: 0, uniqueNames: 0, recordsWithOldName: 0, recordsWithoutOldName: 0, statesCount: 0, statusesCount: 0 }, query };
+  }
+  var normalizedQuery = normalizeQuery(query);
+
+  // Stage 1: Exact company number
+  var exactCIN: Company[] = [];
+  for (var i = 0; i < companies.length; i++) {
+    if (companies[i].company_number.toLowerCase() === normalizedQuery) exactCIN.push(companies[i]);
   }
 
-  // Compute stats
-  const uniqueCompanyNumbers = new Set(companies.map(c => c.company_number)).size;
-  const uniqueNames = new Set(companies.map(c => c.name)).size;
-  const recordsWithOldName = companies.filter(c => c.old_name !== null).length;
-  const recordsWithoutOldName = companies.filter(c => c.old_name === null).length;
-  const states = new Set(companies.map(c => c.state));
-  const statuses = new Set(companies.map(c => c.status));
-
-  const stats: DatasetStats = {
-    totalRecords: companies.length,
-    uniqueCompanyNumbers,
-    uniqueNames,
-    recordsWithOldName,
-    recordsWithoutOldName,
-    statesCount: states.size,
-    statusesCount: statuses.size,
-  };
-
-  if (!query.trim()) {
-    return { results: [], stats, query: "" };
+  // Stage 2: Exact name (normalized to handle punctuation like parentheses)
+  var exactName: Company[] = [];
+  for (var i = 0; i < companies.length; i++) {
+    if (normalizeQuery(companies[i].name) === normalizedQuery) exactName.push(companies[i]);
   }
 
-  // Simple fuzzy search - character-level matching
-  const lowerQuery = query.toLowerCase().trim();
+  // Stage 3: Exact former name (normalized to handle punctuation)
+  var exactOldName: Company[] = [];
+  for (var i = 0; i < companies.length; i++) {
+    var oldName = companies[i].old_name;
+    if (oldName !== null && normalizeQuery(oldName) === normalizedQuery) exactOldName.push(companies[i]);
+  }
 
-  // Score each company by how well it matches
-  const scored = companies.map(company => {
-    const fullText = `${company.name} ${company.old_name || ''} ${company.company_number} ${company.state}`.toLowerCase();
-    let score = 0;
-
-    // Check for exact/partial name match
-    if (fullText.includes(lowerQuery)) {
-      // Calculate match position - earlier matches score higher
-      const pos = fullText.indexOf(lowerQuery);
-      score = 100 - pos;
-
-      // Bonus for matching name specifically
-      if (company.name.toLowerCase().includes(lowerQuery)) {
-        score += 50;
-      }
-      // Bonus for matching old_name
-      if (company.old_name && company.old_name.toLowerCase().includes(lowerQuery)) {
-        score += 30;
-      }
-      // Bonus for matching company_number
-      if (company.company_number.includes(lowerQuery)) {
-        score += 20;
-      }
-      // Bonus for matching state
-      if (company.state.toLowerCase().includes(lowerQuery)) {
-        score += 10;
+  // Combine in priority order, deduplicate
+  var allMatched: Company[];
+  if (exactCIN.length > 0) {
+    allMatched = exactCIN;
+  } else if (exactName.length > 0 || exactOldName.length > 0) {
+    // Include both current and former exact matches so collisions are not hidden
+    allMatched = exactName.concat(exactOldName);
+  } else if (normalizedQuery.length < 2) {
+    // Avoid noisy fuzzy results for single-character queries
+    allMatched = [];
+    for (var i = 0; i < companies.length; i++) {
+      var c = companies[i];
+      if (tokenizeName(c.name).some(function (t: string) { return t.startsWith(normalizedQuery); })) {
+        allMatched.push(c);
       }
     }
-
-    return { company, score };
-  });
-
-  // Sort by score (highest first)
-  scored.sort((a, b) => b.score - a.score);
-
-  // Filter out low-scoring results (threshold)
-  const THRESHOLD = 10;
-  const filtered = scored.filter(s => s.score >= THRESHOLD);
-
-  // Deduplicate by company_number, keeping first occurrence
-  const seen = new Set<string>();
-  const deduped = filtered.filter(s => {
-    if (seen.has(s.company.company_number)) return false;
-    seen.add(s.company.company_number);
+  } else {
+    // Stage 4: Weighted Bitap fuzzy search via Fuse.js (handles typos, insertions,
+    // deletions, transpositions, partial names, former names, and CIN typos)
+    var fuseResults = getFuseIndex(companies).search(query);
+    allMatched = fuseResults.map(function (r) { return r.item; });
+  }
+  var seenNums: string[] = [];
+  var deduped = allMatched.filter(function (c) {
+    if (seenNums.indexOf(c.company_number) >= 0) return false;
+    seenNums.push(c.company_number);
     return true;
   });
 
-  // Map to results
-  const results = deduped.map(s => s.company);
+  // Generate metadata
+  var withMeta = deduped.map(function (c) {
+    var matchType, matchedField, explanation;
+    if (c.company_number.toLowerCase() === normalizedQuery) {
+      matchType = "exact_company_number"; matchedField = "company_number"; explanation = "Exact company number match: " + c.company_number;
+    }
+    else if (normalizeQuery(c.name) === normalizedQuery) {
+      matchType = "exact_current_name"; matchedField = "name"; explanation = "Exact name match: " + c.name;
+    }
+    else if (c.old_name !== null && normalizeQuery(c.old_name) === normalizedQuery) {
+      matchType = "exact_former_name"; matchedField = "old_name"; explanation = "Former name match: previously known as " + c.old_name;
+    }
+    else if (c.name.toLowerCase().startsWith(normalizedQuery)) {
+      matchType = "prefix_token"; matchedField = "name (prefix)"; explanation = "Name prefix match: \"" + c.name + "\" starts with \"" + normalizedQuery + "\"";
+    }
+    else {
+      matchType = "fuzzy_name"; matchedField = "name";
+      explanation = "Fuzzy name match: \"" + c.name + "\" approximately matches \"" + normalizedQuery + "\"";
+    }
+    var explanationParts = [explanation];
+    if (c.old_name !== null) explanationParts.push("Originally: " + c.old_name);
+    if (filters.state && c.state === filters.state) explanationParts.push("In " + c.state);
+    var metadata: SearchResultMetadata = { matchType: matchType, matchedField: matchedField, formerName: c.old_name, explanation: explanationParts.join(" | ") };
+    return { company: c, matchType: matchType, metadata: metadata };
+  });
 
-  // Apply state filter
-  let finalResults = filters.state
-    ? results.filter(r => r.state === filters.state)
-    : [...results];
+  // Apply filters
+  var filtered = withMeta;
+  if (filters.state) filtered = filtered.filter(function (r) { return r.company.state === filters.state; });
+  if (filters.status) filtered = filtered.filter(function (r) { return r.company.status === filters.status; });
 
-  // Apply status filter
-  if (filters.status) {
-    finalResults = finalResults.filter(r => r.status === filters.status);
-  }
+  // Compute stats
+  var finalUniqueCN = new Set(filtered.map(function (r) { return r.company.company_number; })).size;
+  var finalUniqueNames = new Set(filtered.map(function (r) { return r.company.name; })).size;
+  var finalRO = filtered.filter(function (r) { return r.company.old_name !== null; }).length;
+  var finalRNO = filtered.filter(function (r) { return r.company.old_name === null; }).length;
+  var finalStates = new Set(filtered.map(function (r) { return r.company.state; }));
+  var finalStatuses = new Set(filtered.map(function (r) { return r.company.status; }));
 
-  // Compute final stats (only for filtered results)
-  const finalUniqueCompanyNumbers = new Set(finalResults.map(c => c.company_number)).size;
-  const finalUniqueNames = new Set(finalResults.map(c => c.name)).size;
-  const finalRecordsWithOldName = finalResults.filter(c => c.old_name !== null).length;
-  const finalRecordsWithoutOldName = finalResults.filter(c => c.old_name === null).length;
-
-  const finalStats: DatasetStats = {
-    totalRecords: finalResults.length,
-    uniqueCompanyNumbers: finalUniqueCompanyNumbers,
-    uniqueNames: finalUniqueNames,
-    recordsWithOldName: finalRecordsWithOldName,
-    recordsWithoutOldName: finalRecordsWithoutOldName,
-    statesCount: finalResults.length > 0 ? new Set(finalResults.map(c => c.state)).size : 0,
-    statusesCount: finalResults.length > 0 ? new Set(finalResults.map(c => c.status)).size : 0,
-  };
-
-  return {
-    results: finalResults,
-    stats: finalStats,
-    query,
-  };
+  return { results: filtered, stats: { totalRecords: filtered.length, uniqueCompanyNumbers: finalUniqueCN, uniqueNames: finalUniqueNames, recordsWithOldName: finalRO, recordsWithoutOldName: finalRNO, statesCount: finalStates.size, statusesCount: finalStatuses.size }, query: rawQuery };
 }
+
+function tokenizeName(name: string): string[] {
+  return name.trim().toLowerCase().split(/\s+/).filter(function (t: string) { return t.length > 0; });
+}
+
+// Export utilities
+export { normalizeQuery, getNameStem, fuzzyScore, performFuzzyMatch };

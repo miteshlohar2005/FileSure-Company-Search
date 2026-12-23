@@ -1,6 +1,6 @@
 import type { Company, DatasetStats, CompanyStatus } from "../types/company";
 
-const DEFAULT_CSV_PATH = "data/companies.csv";
+const DEFAULT_CSV_PATH = "/data/companies.csv";
 
 // Parse CSV string into Company[] with safe handling
 export function parseCsvContent(csvText: string): Company[] {
@@ -91,7 +91,7 @@ export function computeStats(companies: Company[]): DatasetStats {
 // For Vitest/jest, parseCsvContent can be called directly with CSV text
 export async function loadCsvFromPath(path: string = DEFAULT_CSV_PATH): Promise<string[]> {
   try {
-    const response = await fetch(new URL(path, import.meta.url || new URL('.', import.meta.url)).href);
+    const response = await fetch(path);
     if (!response.ok) {
       throw new Error(`Failed to load CSV: ${response.statusText}`);
     }

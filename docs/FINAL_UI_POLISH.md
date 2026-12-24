@@ -13,7 +13,7 @@ Final targeted polish of the approved institutional navy (`#142B40`) and muted t
 
 ### 1. Removed Search Results Table View
 - Deleted `src/components/CompanyTable.tsx`.
-- Removed `CompanyTable`, `LayoutList`, `LayoutGrid` imports, `ResultViewMode`, `getDefaultViewMode()`, `viewMode` state, and the `Table` / `Cards` segmented toggle from [src/App.tsx](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/App.tsx).
+- Removed `CompanyTable`, `LayoutList`, `LayoutGrid` imports, `ResultViewMode`, `getDefaultViewMode()`, `viewMode` state, and the `Table` / `Cards` segmented toggle from [src/App.tsx](../src/App.tsx).
 - Dead-code scan confirms **0 remaining references** to `CompanyTable`, `ResultViewMode`, or `viewMode` anywhere under `src/`.
 - Production JS bundle reduced from `319.79 kB` → **`309.56 kB`** (gzip `94.60 kB` → `93.10 kB`).
 
@@ -22,7 +22,7 @@ Final targeted polish of the approved institutional navy (`#142B40`) and muted t
 - Single-result card constrained to `w-full max-w-lg` so one card never stretches across a wide viewport.
 - Consistent card height (`h-full flex flex-col`) and bottom-aligned explanation + `Compare` button (`mt-auto pt-3`).
 - Preserved registered name, CIN (monospace `break-all`) with Copy CIN success/failure feedback, former name, state, incorporation date, semantic-icon status tag, tabular INR paid-up capital, plain-language match explanation, duplicate counter (`Duplicate name · i of N`), and selected teal border/ring highlighting.
-- Added optional `HighlightOptions` (`{ ignoreLegalSuffixes?: boolean }`) to `getHighlightSegments()` in [src/utils/resultPresentation.ts](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/utils/resultPresentation.ts) and enabled it in [src/components/CompanyCard.tsx](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/components/CompanyCard.tsx):
+- Added optional `HighlightOptions` (`{ ignoreLegalSuffixes?: boolean }`) to `getHighlightSegments()` in [src/utils/resultPresentation.ts](../src/utils/resultPresentation.ts) and enabled it in [src/components/CompanyCard.tsx](../src/components/CompanyCard.tsx):
   - Full-name exact match highlights `"Manthan Logistics"` while leaving `" Private Limited"` unhighlighted.
   - Token-based match skips generic suffix tokens when meaningful tokens exist.
   - Suffix-only queries (e.g. `"Limited"`) still highlight the matched suffix gracefully.
@@ -32,7 +32,7 @@ Final targeted polish of the approved institutional navy (`#142B40`) and muted t
 - `src/components/ComparisonPanel.tsx` was **not removed or altered**: the side-by-side desktop `<table>`, mobile stacked cards, max-3 limit, persistence across searches, sticky comparison bar, remove/clear actions, `Tab`/`Shift+Tab` focus trap, `Escape` closing, backdrop click, and focus restoration remain intact.
 
 ### 4. Fixed Sidebar Label Truncation
-- Adjusted desktop sidebar width slightly from `w-56` (`224px`) → `w-60` (`240px`), tightened nav icon gap (`gap-2`), removed `truncate` on nav item labels with `whitespace-nowrap`, and kept the compact counter badge (`text-[10px] px-1.5 py-0.5 tabular-nums`) in [src/components/Sidebar.tsx](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/components/Sidebar.tsx).
+- Adjusted desktop sidebar width slightly from `w-56` (`224px`) → `w-60` (`240px`), tightened nav icon gap (`gap-2`), removed `truncate` on nav item labels with `whitespace-nowrap`, and kept the compact counter badge (`text-[10px] px-1.5 py-0.5 tabular-nums`) in [src/components/Sidebar.tsx](../src/components/Sidebar.tsx).
 - Complete `"Compare Companies"` label and `0/3`–`3/3` counter now sit cleanly side by side.
 
 ### 5. Visual Spacing & Button Consistency
@@ -43,9 +43,9 @@ Final targeted polish of the approved institutional navy (`#142B40`) and muted t
 ## Testing Evidence (`filesure-search/`)
 
 ### Updated Tests (Only Affected Files)
-- [src/components/__tests__/Workspace.phase6.test.tsx](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/components/__tests__/Workspace.phase6.test.tsx): replaced obsolete Table/Cards toggle and table-row expansion tests with card-only grid verification (`grid-cols-1 md:grid-cols-2 xl:grid-cols-3`, no search-results `<table>`, no view-mode toggle), single-result `max-w-lg` + legal-suffix highlight check, and sidebar `"Compare Companies"` non-truncation + counter update check. Preserved `Dataset Overview`, `Compare Companies` dialog (`[role="dialog"] table`!), and mobile drawer tests.
-- [src/components/__tests__/App.interaction.test.tsx](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/components/__tests__/App.interaction.test.tsx): restored line 129 selector to `container.querySelectorAll('article')` (`expect(cards.length).toBe(5)` unchanged).
-- [src/utils/__tests__/resultPresentation.test.ts](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/utils/__tests__/resultPresentation.test.ts): added 1 test verifying `ignoreLegalSuffixes: true` behavior across exact match, token match, and suffix-only query (all 14 existing tests untouched).
+- [src/components/__tests__/Workspace.phase6.test.tsx](../src/components/__tests__/Workspace.phase6.test.tsx): replaced obsolete Table/Cards toggle and table-row expansion tests with card-only grid verification (`grid-cols-1 md:grid-cols-2 xl:grid-cols-3`, no search-results `<table>`, no view-mode toggle), single-result `max-w-lg` + legal-suffix highlight check, and sidebar `"Compare Companies"` non-truncation + counter update check. Preserved `Dataset Overview`, `Compare Companies` dialog (`[role="dialog"] table`!), and mobile drawer tests.
+- [src/components/__tests__/App.interaction.test.tsx](../src/components/__tests__/App.interaction.test.tsx): restored line 129 selector to `container.querySelectorAll('article')` (`expect(cards.length).toBe(5)` unchanged).
+- [src/utils/__tests__/resultPresentation.test.ts](../src/utils/__tests__/resultPresentation.test.ts): added 1 test verifying `ignoreLegalSuffixes: true` behavior across exact match, token match, and suffix-only query (all 14 existing tests untouched).
 
 ### Command Outputs
 - **`npm run lint`** (exit code 0): `Found 0 warnings and 0 errors.` (`21` files, `82ms`)

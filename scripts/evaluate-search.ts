@@ -7,7 +7,7 @@
  * Expected company numbers were derived from companies.csv BEFORE running
  * this evaluation and must NOT be modified after observing results.
  *
- * Run from filesure-search/:
+ * Run from repository root:
  *   node scripts/evaluate-search.ts
  */
 

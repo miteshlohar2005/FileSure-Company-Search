@@ -31,7 +31,7 @@ Automated checks (`lint`, `tsc -b`, `vitest` 57/57, `vite build`) and compiled C
 
 ## Fixes Applied
 
-1. **Tailwind CSS v4 configuration ([src/index.css](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/index.css))**:
+1. **Tailwind CSS v4 configuration ([src/index.css](../src/index.css))**:
    - Replaced v3 directives with `@import "tailwindcss";`.
    - Defined explicit `@theme` tokens matching the required enterprise palette:
      - `--color-navy: #142b4d`
@@ -44,16 +44,16 @@ Automated checks (`lint`, `tsc -b`, `vitest` 57/57, `vite build`) and compiled C
      - `--color-line: #e2e8f0`
      - `--font-sans` and `--font-mono` stacks.
    - Added `@layer base` defaults (sans-serif font, `#F8FAFC` background, `#0F172A` text, `overflow-x: hidden`, visible focus rings).
-2. **Removed leftover template CSS ([src/App.css](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/App.css))**.
-3. **Browser branding ([index.html](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/index.html), [public/favicon.svg](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/public/favicon.svg))**:
+2. **Removed leftover template CSS ([src/App.css](../src/App.css))**.
+3. **Browser branding ([index.html](../index.html), [public/favicon.svg](../public/favicon.svg))**:
    - Title set to `FileSure | Intelligent Company Search`.
    - Added professional meta description and `theme-color: #142B4D`.
    - Replaced Vite icon with original FileSure SVG mark in `#142B4D` / `#2563EB`.
 4. **Components & App (zero `any`, zero changes to search engine or CSV)**:
-   - **[src/components/Header.tsx](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/components/Header.tsx)**: Removed unused `onLogout` prop; added FileSure brand icon, indexed records indicator, and clickable reset-to-home action.
-   - **[src/components/SearchBar.tsx](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/components/SearchBar.tsx)**: Properly spaced search icon (`left-3.5 w-5` inside `pl-11 pr-10` input — no overlap), clear button, functional blue Search button, dynamic state/status filters, and reset action.
-   - **[src/components/CompanyCard.tsx](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/components/CompanyCard.tsx)**: Displays registered name, monospace `company_number` (`break-all`) with working Copy button (`Copied` confirmation), former name when present, state, formatted incorporation date, accessible status badges, INR-formatted paid-up capital (`Intl.NumberFormat('en-IN')`), duplicate-name index badge, and match explanation.
-   - **[src/App.tsx](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/App.tsx)**: Centered `max-w-6xl` layout, hero heading `Find the right company.`, clickable real-dataset example queries, dynamically calculated dataset statistics via `computeStats(allCompanies)`, search guidance cards, responsive results grid, empty/no-result recovery state, error/loading states, and fictional dataset disclaimer footer.
+   - **[src/components/Header.tsx](../src/components/Header.tsx)**: Removed unused `onLogout` prop; added FileSure brand icon, indexed records indicator, and clickable reset-to-home action.
+   - **[src/components/SearchBar.tsx](../src/components/SearchBar.tsx)**: Properly spaced search icon (`left-3.5 w-5` inside `pl-11 pr-10` input — no overlap), clear button, functional blue Search button, dynamic state/status filters, and reset action.
+   - **[src/components/CompanyCard.tsx](../src/components/CompanyCard.tsx)**: Displays registered name, monospace `company_number` (`break-all`) with working Copy button (`Copied` confirmation), former name when present, state, formatted incorporation date, accessible status badges, INR-formatted paid-up capital (`Intl.NumberFormat('en-IN')`), duplicate-name index badge, and match explanation.
+   - **[src/App.tsx](../src/App.tsx)**: Centered `max-w-6xl` layout, hero heading `Find the right company.`, clickable real-dataset example queries, dynamically calculated dataset statistics via `computeStats(allCompanies)`, search guidance cards, responsive results grid, empty/no-result recovery state, error/loading states, and fictional dataset disclaimer footer.
 5. **Phase 2 baseline preserved untouched**:
    - `src/search/useSearch.ts`, `src/data/csvUtils.ts`, `src/search/__tests__/`, `scripts/`, and both `companies.csv` files were NOT modified.
 

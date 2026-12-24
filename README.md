@@ -88,7 +88,7 @@ Desktop and mobile screenshot images are not currently committed to this reposit
 
 ## Search Architecture & Ranking Strategy
 
-The search engine lives in [`filesure-search/src/search/useSearch.ts`](./filesure-search/src/search/useSearch.ts) and exposes `performSearch(companies, rawQuery, filters)`.
+The search engine lives in [`src/search/useSearch.ts`](./src/search/useSearch.ts) and exposes `performSearch(companies, rawQuery, filters)`.
 
 ### Execution Pipeline
 
@@ -106,7 +106,7 @@ The search engine lives in [`filesure-search/src/search/useSearch.ts`](./filesur
 
 ### Presentation & Explanation Layer
 
-[`filesure-search/src/utils/resultPresentation.ts`](./filesure-search/src/utils/resultPresentation.ts) converts raw search metadata into plain-language explanations, formats paid-up capital in Indian currency (`Intl.NumberFormat('en-IN')`), displays a subtle **Best match** indicator only for the highest-ranked approximate result in multi-result searches (never when multiple exact matches exist), and highlights meaningful query terms while skipping generic legal suffixes (`Private`, `Limited`, `Pvt`, `Ltd`, `LLP`).
+[`src/utils/resultPresentation.ts`](./src/utils/resultPresentation.ts) converts raw search metadata into plain-language explanations, formats paid-up capital in Indian currency (`Intl.NumberFormat('en-IN')`), displays a subtle **Best match** indicator only for the highest-ranked approximate result in multi-result searches (never when multiple exact matches exist), and highlights meaningful query terms while skipping generic legal suffixes (`Private`, `Limited`, `Pvt`, `Ltd`, `LLP`).
 
 ---
 
@@ -127,7 +127,7 @@ The search engine lives in [`filesure-search/src/search/useSearch.ts`](./filesur
 
 ## Dataset Overview
 
-The dataset is stored at [`companies.csv`](./companies.csv) and copied byte-for-byte identically to `filesure-search/public/data/companies.csv` (verified SHA-256: `fad7d590ec092e0fd3c67a2cd499b39f7e7a84906cfc5357fde6277b1a572e09`, `61,117` bytes).
+The dataset is stored at [`companies.csv`](./companies.csv) and copied byte-for-byte identically to [`public/data/companies.csv`](./public/data/companies.csv) for static Vite serving (verified SHA-256: `fad7d590ec092e0fd3c67a2cd499b39f7e7a84906cfc5357fde6277b1a572e09`, `61,117` bytes).
 
 | Metric | Verified Count |
 |---|---:|
@@ -147,7 +147,7 @@ The dataset is stored at [`companies.csv`](./companies.csv) and copied byte-for-
 
 ### Automated Verification
 
-All checks run inside `filesure-search/`:
+All checks run directly from the repository root:
 
 | Check | Command | Verified Result |
 |---|---|---|
@@ -205,10 +205,12 @@ The single non-Top-1 case (`"Harbourly Software"`) returned `Harbourly Software 
 
 ```bash
 git clone https://github.com/miteshlohar2005/FileSure-Company-Search.git
-cd FileSure-Company-Search/filesure-search
-npm ci
+cd FileSure-Company-Search
+npm install
 npm run dev
 ```
+
+*(For reproducible CI installs from `package-lock.json`, use `npm ci`.)*
 
 Open the local URL printed by Vite (typically `http://localhost:5173`).
 
@@ -230,55 +232,63 @@ node scripts/benchmark-search.ts   # Run 1,500-execution latency benchmark
 
 ```text
 FileSure-Company-Search/
-├── README.md                                  # Root-level overview (this file)
+├── README.md                                  # Root-level documentation (this file)
 ├── companies.csv                              # Original 600-record dataset
-├── ai-chats/                                  # Exported AI-assisted development logs
-│   ├── phase-1-setup.md
-│   ├── phase-2-search-engine.md
-│   ├── phase-3-ui-development.md
-│   ├── phase-4-comparison.md
-│   ├── phase-5-testing.md
-│   └── deployment-and-error-fixes.md
-└── filesure-search/                           # Application root (Vercel Root Directory)
-    ├── README.md                              # Nested app-level README
-    ├── index.html                             # Title, meta description, theme color, favicon
-    ├── package.json
-    ├── package-lock.json
-    ├── vite.config.ts
-    ├── tsconfig*.json
-    ├── .oxlintrc.json
-    ├── public/
-    │   ├── favicon.svg                        # Original FileSure navy+teal SVG icon
-    │   └── data/companies.csv                 # Byte-identical copy served in production
-    ├── scripts/
-    │   ├── evaluate-search.ts                 # Relevance evaluation & Fuse.js comparison
-    │   └── benchmark-search.ts                # performance.now() latency benchmark
-    ├── src/
-    │   ├── components/
-    │   │   ├── Header.tsx                     # Compact dark-navy workspace top bar
-    │   │   ├── Sidebar.tsx                    # Desktop sidebar + mobile navigation drawer
-    │   │   ├── SearchBar.tsx                  # Search input, filters, reset, length hint
-    │   │   ├── CompanyCard.tsx                # Card result view (single presentation)
-    │   │   ├── DatasetOverview.tsx            # Interactive status/state/duplicate analytics
-    │   │   ├── ComparisonPanel.tsx            # Sticky tray + focus-trapped comparison modal
-    │   │   └── __tests__/
-    │   │       ├── App.interaction.test.tsx   # 9 UI & comparison accessibility tests
-    │   │       └── Workspace.phase6.test.tsx  # 6 card-grid, highlighting & nav tests
-    │   ├── data/
-    │   │   ├── csvUtils.ts                    # CSV parsing & dataset stats computation
-    │   │   └── __tests__/csvUtils.test.ts     # 8 CSV unit tests
-    │   ├── search/
-    │   │   ├── useSearch.ts                   # Hybrid exact + cached Fuse.js engine
-    │   │   └── __tests__/
-    │   │       ├── search.test.ts             # 31 baseline search tests
-    │   │       └── search.regression.test.ts  # 18 Phase 2 regression tests
-    │   ├── utils/
-    │   │   ├── resultPresentation.ts          # Explanations, highlighting, duplicates, formatting
-    │   │   └── __tests__/resultPresentation.test.ts # 15 presentation tests
-    │   ├── types/company.ts
-    │   ├── index.css                          # Tailwind CSS v4 @theme tokens & reduced motion
-    │   └── App.tsx
-    └── PHASE1_AUDIT.md … PHASE6_UI_REFINEMENT.md & FINAL_UI_POLISH.md
+├── index.html                                 # Title, meta description, theme color, favicon
+├── package.json
+├── package-lock.json
+├── vite.config.ts
+├── tsconfig.json
+├── tsconfig.app.json
+├── tsconfig.node.json
+├── .oxlintrc.json
+├── .gitignore
+├── public/
+│   ├── favicon.svg                            # Original FileSure navy+teal SVG icon
+│   └── data/companies.csv                     # Byte-identical copy served by Vite
+├── scripts/
+│   ├── evaluate-search.ts                     # Relevance evaluation & Fuse.js comparison
+│   └── benchmark-search.ts                    # performance.now() latency benchmark
+├── src/
+│   ├── components/
+│   │   ├── Header.tsx                         # Compact dark-navy workspace top bar
+│   │   ├── Sidebar.tsx                        # Desktop sidebar + mobile navigation drawer
+│   │   ├── SearchBar.tsx                      # Search input, filters, reset, length hint
+│   │   ├── CompanyCard.tsx                    # Card result view (single presentation)
+│   │   ├── DatasetOverview.tsx                # Interactive status/state/duplicate analytics
+│   │   ├── ComparisonPanel.tsx                # Sticky tray + focus-trapped comparison modal
+│   │   └── __tests__/
+│   │       ├── App.interaction.test.tsx       # 9 UI & comparison accessibility tests
+│   │       └── Workspace.phase6.test.tsx      # 6 card-grid, highlighting & nav tests
+│   ├── data/
+│   │   ├── csvUtils.ts                        # CSV parsing & dataset stats computation
+│   │   └── __tests__/csvUtils.test.ts         # 8 CSV unit tests
+│   ├── search/
+│   │   ├── useSearch.ts                       # Hybrid exact + cached Fuse.js engine
+│   │   └── __tests__/
+│   │       ├── search.test.ts                 # 31 baseline search tests
+│   │       └── search.regression.test.ts      # 18 Phase 2 regression tests
+│   ├── utils/
+│   │   ├── resultPresentation.ts              # Explanations, highlighting, duplicates, formatting
+│   │   └── __tests__/resultPresentation.test.ts # 15 presentation tests
+│   ├── types/company.ts
+│   ├── index.css                              # Tailwind CSS v4 @theme tokens & reduced motion
+│   └── App.tsx
+├── docs/                                      # Phase-wise audit reports & polish notes
+│   ├── PHASE1_AUDIT.md
+│   ├── PHASE2_AUDIT.md
+│   ├── PHASE3_AUDIT.md
+│   ├── PHASE4_AUDIT.md
+│   ├── PHASE5_AUDIT.md
+│   ├── PHASE6_UI_REFINEMENT.md
+│   └── FINAL_UI_POLISH.md
+└── ai-chats/                                  # Exported AI-assisted development logs
+    ├── phase-1-setup.md
+    ├── phase-2-search-engine.md
+    ├── phase-3-ui-development.md
+    ├── phase-4-comparison.md
+    ├── phase-5-testing.md
+    └── deployment-and-error-fixes.md
 ```
 
 ---
@@ -302,7 +312,7 @@ This project was developed iteratively across structured phases (setup, search e
 3. **Evaluation-driven presentation fixes (Phases 4–5):** New unit tests caught single-character CIN substitution and former-name overlap attribution bugs in `getFriendlyExplanation()`. Accessibility review also added focus trapping, focus restoration, backdrop closing, and semantic status icons to `ComparisonPanel`.
 4. **Sidebar truncation & table cleanup (Final polish):** Widened the sidebar slightly (`w-56` → `w-60`) with `whitespace-nowrap` so `"Compare Companies"` never truncates beside its counter, and removed the unused search-results `CompanyTable` component.
 
-Detailed phase-by-phase notes are preserved in [`filesure-search/PHASE1_AUDIT.md`](./filesure-search/PHASE1_AUDIT.md) through [`filesure-search/FINAL_UI_POLISH.md`](./filesure-search/FINAL_UI_POLISH.md).
+Detailed phase-by-phase notes are preserved in [`docs/PHASE1_AUDIT.md`](./docs/PHASE1_AUDIT.md) through [`docs/FINAL_UI_POLISH.md`](./docs/FINAL_UI_POLISH.md).
 
 ---
 
@@ -327,11 +337,13 @@ Deployed on **Vercel** as a static Vite application:
 |---|---|
 | Live URL | [https://filesure-company-search-theta.vercel.app/](https://filesure-company-search-theta.vercel.app/) |
 | Framework Preset | `Vite` |
-| Root Directory | `filesure-search` |
+| Root Directory | *(empty / repository root `.`)* |
 | Install Command | `npm ci` |
 | Build Command | `npm run build` |
 | Output Directory | `dist` |
 | Environment Variables | None required |
+
+> **Important:** After pushing this flattened structure, update the Vercel project's **Root Directory** setting from `filesure-search` to empty (`.`), otherwise Vercel will fail looking for the removed nested folder.
 
 ---
 
@@ -358,4 +370,4 @@ Deployed on **Vercel** as a static Vite application:
 **Mitesh Ramesh Lohar**
 
 - Live Project: [https://filesure-company-search-theta.vercel.app/](https://filesure-company-search-theta.vercel.app/)
-- Nested App Documentation: [`filesure-search/README.md`](./filesure-search/README.md)
+- Phase Audit Reports: [`./docs/`](./docs/) ([Phase 1](./docs/PHASE1_AUDIT.md) · [Phase 2](./docs/PHASE2_AUDIT.md) · [Phase 3](./docs/PHASE3_AUDIT.md) · [Phase 4](./docs/PHASE4_AUDIT.md) · [Phase 5](./docs/PHASE5_AUDIT.md) · [Phase 6](./docs/PHASE6_UI_REFINEMENT.md) · [Final Polish](./docs/FINAL_UI_POLISH.md))

@@ -66,7 +66,7 @@ Counts verified programmatically:
 
 1. **Modal focus trapping & restoration missing in `ComparisonPanel.tsx`**
    - Previously, opening the dialog did not move focus into it, `Tab`/`Shift+Tab` escaped behind the backdrop, closing did not restore focus to the `View Comparison` trigger, and clicking the backdrop did not close it.
-   - **Fix**: Added `previouslyFocusedRef`, auto-focus on Close button when opened, `Tab`/`Shift+Tab` trap over *visible* focusable elements (ignoring `display: none` responsive branches), focus restoration on close/unmount, and backdrop click-to-close ([ComparisonPanel.tsx](file:///c:/Users/lohar/Desktop/FileSure-Company-Search/filesure-search/src/components/ComparisonPanel.tsx)).
+   - **Fix**: Added `previouslyFocusedRef`, auto-focus on Close button when opened, `Tab`/`Shift+Tab` trap over *visible* focusable elements (ignoring `display: none` responsive branches), focus restoration on close/unmount, and backdrop click-to-close ([ComparisonPanel.tsx](../src/components/ComparisonPanel.tsx)).
 2. **Status badges relied on text + color without semantic icons**
    - **Fix**: Added `CheckCircle2` (`Active`), `Ban` (`Strike Off`), `GitMerge` (`Amalgamated`), and `AlertTriangle` (`Under Liquidation`) icons alongside text labels in both `CompanyCard.tsx` and `ComparisonPanel.tsx`.
 3. **Stray empty garbled directory in `filesure-search/`**

@@ -3,7 +3,7 @@
  * Measures actual search latency against all 600 records in companies.csv
  * using performance.now() with warm-up and multiple iterations.
  *
- * Run from filesure-search/:
+ * Run from repository root:
  *   node scripts/benchmark-search.ts
  */
 

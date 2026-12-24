@@ -6,8 +6,10 @@ import type { Company, CompanyStatus } from '../../types/company'
 // Load actual CSV data before test suite runs
 let companies: Company[] = []
 beforeAll(async () => {
-  const fs = await import('fs')
-  const csvText = fs.readFileSync('C:/Users/lohar/Desktop/FileSure-Company-Search/companies.csv', 'utf8')
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const csvPath = path.resolve(process.cwd(), 'public', 'data', 'companies.csv')
+  const csvText = fs.readFileSync(csvPath, 'utf8')
   const lines = csvText.trim().split('\n')
   for (let i = 1; i < lines.length; i++) {
     const row = lines[i].trim()
